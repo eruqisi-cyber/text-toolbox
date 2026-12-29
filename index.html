@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6fa">
+  <title>文本小工具箱</title>
+  <style>
+    :root { color-scheme: light; --bg:#f5f6fa; --panel:#fff; --ink:#202536; --muted:#70788b; --line:#e5e8ef; --accent:#5368d5; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { width:min(900px, calc(100% - 32px)); margin:42px auto; }
+    header { margin-bottom:22px; }
+    h1 { font-size:clamp(26px,5vw,36px); margin:0 0 6px; letter-spacing:-.03em; }
+    header p,.hint { color:var(--muted); margin:0; }
+    .panel { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:20px; box-shadow:0 8px 28px #26345a0a; }
+    textarea { width:100%; min-height:230px; resize:vertical; border:1px solid var(--line); border-radius:12px; padding:14px; font:15px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--ink); outline:none; }
+    textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px #5368d51a; }
+    .stats { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 18px; }
+    .stat { background:#f2f4fb; border-radius:10px; padding:8px 12px; color:var(--muted); font-size:13px; }
+    .stat strong { color:var(--ink); font-size:16px; margin-right:4px; }
+    .actions { display:flex; flex-wrap:wrap; gap:9px; }
+    button { border:1px solid var(--line); background:white; color:var(--ink); border-radius:10px; padding:10px 13px; font-size:14px; cursor:pointer; }
+    button:hover { border-color:var(--accent); color:var(--accent); }
+    button.primary { background:var(--accent); border-color:var(--accent); color:white; }
+    button.danger { color:#b34b55; }
+    .section-title { font-size:17px; margin:24px 0 10px; }
+    .notice { min-height:22px; margin-top:12px; color:var(--accent); font-size:13px; }
+    footer { color:var(--muted); font-size:12px; text-align:center; margin:18px 0 0; }
+    @media (max-width:560px) { main { margin:24px auto; } .panel { padding:14px; } button { flex:1 1 42%; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>文本小工具箱</h1>
+    <p>写东西时顺手用的小工具。所有处理都在当前设备完成，文本不会上传。</p>
+  </header>
+  <section class="panel" aria-label="文本编辑工具">
+    <textarea id="input" placeholder="把文字粘贴到这里……" spellcheck="false"></textarea>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><strong id="chars">0</strong>字符（含空格）</div>
+      <div class="stat"><strong id="noSpaces">0</strong>字符（不含空白）</div>
+      <div class="stat"><strong id="words">0</strong>词 / 中文词块</div>
+      <div class="stat"><strong id="lines">0</strong>行</div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="copy">复制文本</button>
+      <button id="trim">清理首尾空格</button>
+      <button id="spaces">压缩多余空格</button>
+      <button id="dedupe">删除重复行</button>
+      <button id="sort">按字母/字符排序</button>
+      <button id="upper">转为大写</button>
+      <button id="lower">转为小写</button>
+      <button class="danger" id="clear">清空</button>
+    </div>
+    <div class="notice" id="notice" role="status"></div>
+  </section>
+  <h2 class="section-title">怎么用</h2>
+  <p class="hint">粘贴文字后，点击需要的操作；处理结果会直接显示在上方文本框。适合整理帖子、名单、标签、翻译结果和长文本。</p>
+  <footer>文本小工具箱 · 免费 · 无需注册 · 离线可用</footer>
+</main>
+<script>
+const input = document.querySelector("#input");
+const notice = document.querySelector("#notice");
+const $ = id => document.getElementById(id);
+function update() {
+  const s = input.value;
+  $("chars").textContent = [...s].length;
+  $("noSpaces").textContent = [...s].filter(c => !/\s/u.test(c)).length;
+  const words = s.trim() ? (s.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*|[\u3400-\u9fff]+/gu) || []).length : 0;
+  $("words").textContent = words;
+  $("lines").textContent = s ? s.split(/\r\n|\r|\n/).length : 0;
+}
+function setText(value, message) { input.value = value; update(); notice.textContent = message; }
+input.addEventListener("input", update);
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(input.value); notice.textContent = "已复制到剪贴板。"; }
+  catch { input.select(); notice.textContent = "浏览器不允许自动复制，请长按选中文字复制。"; }
+};
+$("trim").onclick = () => setText(input.value.split(/\r\n|\r|\n/).map(x => x.trim()).join("\n"), "已清理每一行首尾空格。");
+$("spaces").onclick = () => setText(input.value.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n"), "已压缩连续空格和过多空行。");
+$("dedupe").onclick = () => setText([...new Set(input.value.split(/\r\n|\r|\n/))].join("\n"), "已删除完全重复的行，并保留首次出现的位置。");
+$("sort").onclick = () => setText(input.value.split(/\r\n|\r|\n/).sort((a,b) => a.localeCompare(b, "zh-CN")).join("\n"), "已按字符顺序排序各行。");
+$("upper").onclick = () => setText(input.value.toLocaleUpperCase(), "已转换为大写。");
+$("lower").onclick = () => setText(input.value.toLocaleLowerCase(), "已转换为小写。");
+$("clear").onclick = () => setText("", "文本已清空。");
+update();
+</script>
+</body>
+</html>
